@@ -7,9 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
-    "predeploy": "npm run build",      // 追加
-    "deploy": "gh-pages -d dist"     // 追加
+    "preview": "vite preview",
+    "predeploy": "npm run build",
+    "deploy": "gh-pages -d dist"
   },
   "dependencies": {
     "lucide-react": "^0.562.0",
@@ -34,5 +34,5 @@
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.4"
   },
-  "homepage": "https://keisukeshima.github.io/unix-time-converter" // 追加
+  "homepage": "https://keisukeshima.github.io/unix-time-converter"
 }
