@@ -1,61 +1,88 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Clock, Copy, RefreshCw, Trash2, ArrowRight } from 'lucide-react';
 
 export default function App() {
-  const [inputVal, setInputVal] = useState('');
-  const [unit, setUnit] = useState('auto'); // auto, sec, ms, us, ns
-  const [utcResult, setUtcResult] = useState('---');
-  const [localResult, setLocalResult] = useState('---');
-  const [detectedUnit, setDetectedUnit] = useState('');
+  const [inputVal, setInputVal] = useState<string>('');
+  const [unit, setUnit] = useState<string>('auto'); // auto, sec, ms, us, ns
+  const [utcResult, setUtcResult] = useState<string>('---');
+  const [localResult, setLocalResult] = useState<string>('---');
+  const [detectedUnit, setDetectedUnit] = useState<string>('');
 
-  // Example from prompt: 1748937231886429
-  // Current Seconds: ~1748937231 (10 digits)
-  // Current ms:      ~1748937231000 (13 digits)
-  // Current us:      ~1748937231000000 (16 digits)
-  // Current ns:      ~1748937231000000000 (19 digits)
+  // Example from prompt: 1748937231886429 (us) or 1768886951.242223945 (float sec)
 
-  const convertTime = (val, selectedUnit) => {
-    if (!val || isNaN(val)) {
+  const convertTime = (val: string, selectedUnit: string) => {
+    if (!val || val.trim() === '') {
       setUtcResult('---');
       setLocalResult('---');
       setDetectedUnit('');
       return;
     }
 
-    // Use BigInt to handle nanoseconds without precision loss
-    let bigVal;
-    try {
-      bigVal = BigInt(val);
-    } catch (e) {
+    // Check if it is a valid number loosely
+    if (isNaN(Number(val))) {
       setUtcResult('Invalid Number');
+      setLocalResult('Invalid Number');
+      setDetectedUnit('');
       return;
     }
 
-    let msVal;
+    let msVal: number = 0;
     let usedUnit = selectedUnit;
 
-    if (selectedUnit === 'auto') {
-      const len = val.toString().length;
-      if (len <= 11) {
+    // 小数点が含まれている場合は、秒(float)として扱う
+    if (val.includes('.')) {
+      if (selectedUnit === 'auto') {
         usedUnit = 'sec';
-        msVal = Number(bigVal) * 1000;
-      } else if (len <= 14) {
-        usedUnit = 'ms';
-        msVal = Number(bigVal);
-      } else if (len <= 17) {
-        usedUnit = 'us';
-        msVal = Number(bigVal / BigInt(1000));
+        setDetectedUnit('sec');
       } else {
-        usedUnit = 'ns';
-        msVal = Number(bigVal / BigInt(1000000));
+        setDetectedUnit(''); // Manual override
       }
-      setDetectedUnit(usedUnit);
+
+      // 浮動小数点の場合は Number型で計算（ミリ秒精度まで取得）
+      // 例: 1768886951.242... -> 1768886951242
+      if (usedUnit === 'sec') {
+        msVal = Math.floor(Number(val) * 1000);
+      } else if (usedUnit === 'ms') {
+        msVal = Math.floor(Number(val));
+      } else if (usedUnit === 'us') {
+        msVal = Math.floor(Number(val) / 1000);
+      } else if (usedUnit === 'ns') {
+        msVal = Math.floor(Number(val) / 1000000);
+      }
+
     } else {
-      setDetectedUnit(''); // Manual override active
-      if (selectedUnit === 'sec') msVal = Number(bigVal) * 1000;
-      else if (selectedUnit === 'ms') msVal = Number(bigVal);
-      else if (selectedUnit === 'us') msVal = Number(bigVal / BigInt(1000));
-      else if (selectedUnit === 'ns') msVal = Number(bigVal / BigInt(1000000));
+      // 整数の場合は BigInt で精度を保ちつつ処理
+      let bigVal: bigint;
+      try {
+        bigVal = BigInt(val);
+      } catch (e) {
+        setUtcResult('Invalid Number');
+        return;
+      }
+
+      if (selectedUnit === 'auto') {
+        const len = val.toString().length;
+        if (len <= 11) {
+          usedUnit = 'sec';
+          msVal = Number(bigVal) * 1000;
+        } else if (len <= 14) {
+          usedUnit = 'ms';
+          msVal = Number(bigVal);
+        } else if (len <= 17) {
+          usedUnit = 'us';
+          msVal = Number(bigVal / BigInt(1000));
+        } else {
+          usedUnit = 'ns';
+          msVal = Number(bigVal / BigInt(1000000));
+        }
+        setDetectedUnit(usedUnit);
+      } else {
+        setDetectedUnit(''); // Manual override active
+        if (selectedUnit === 'sec') msVal = Number(bigVal) * 1000;
+        else if (selectedUnit === 'ms') msVal = Number(bigVal);
+        else if (selectedUnit === 'us') msVal = Number(bigVal / BigInt(1000));
+        else if (selectedUnit === 'ns') msVal = Number(bigVal / BigInt(1000000));
+      }
     }
 
     const date = new Date(msVal);
@@ -67,8 +94,8 @@ export default function App() {
       return;
     }
 
-    // Format: yyyy/mm/dd hh:mm:ss
-    const format = (d, isUtc) => {
+    // Format: yyyy/mm/dd hh:mm:ss.SSS (ミリ秒まで表示すると分かりやすいかもですが、まずは元の形式で)
+    const format = (d: Date, isUtc: boolean) => {
       const year = isUtc ? d.getUTCFullYear() : d.getFullYear();
       const month = String((isUtc ? d.getUTCMonth() : d.getMonth()) + 1).padStart(2, '0');
       const day = String(isUtc ? d.getUTCDate() : d.getDate()).padStart(2, '0');
@@ -87,13 +114,13 @@ export default function App() {
   }, [inputVal, unit]);
 
   const handleSetNow = () => {
-    // Set current timestamp in seconds for simplicity, or we could do ms
+    // Set current timestamp in seconds for simplicity
     const now = Math.floor(Date.now() / 1000);
     setInputVal(now.toString());
     setUnit('auto');
   };
 
-  const copyToClipboard = (text) => {
+  const copyToClipboard = (text: string) => {
     if (text === '---' || text.includes('Invalid')) return;
     const textArea = document.createElement("textarea");
     textArea.value = text;
@@ -126,10 +153,10 @@ export default function App() {
             </label>
             <div className="relative">
               <input
-                type="number"
+                type="text" 
                 value={inputVal}
                 onChange={(e) => setInputVal(e.target.value)}
-                placeholder="例: 1748937231"
+                placeholder="例: 1748937231 または 1748937231.123"
                 className="w-full pl-4 pr-24 py-3 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition font-mono text-lg"
               />
               <div className="absolute right-2 top-2 flex gap-1">
@@ -229,7 +256,7 @@ export default function App() {
 
           {/* Footer Note */}
           <div className="text-xs text-slate-400 text-center">
-            Supports Seconds, Milliseconds, Microseconds (μs), and Nanoseconds (ns).
+            Supports Seconds (Decimal/Int), ms, μs, and ns.
           </div>
 
         </div>
